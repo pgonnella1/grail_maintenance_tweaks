@@ -1,0 +1,263 @@
+#!/usr/bin/env python
+# encoding: utf-8
+
+import datetime
+from datetime import timedelta as TimeDelta
+from enum import Enum
+from typing import Dict, List
+
+ACCOUNT = Enum("ACCOUNT", ["DEVQA", "LIVE"])
+
+AWS_REGION = "us-east-1"
+
+PROC = Enum("PROC", ["ORDINARY_INDEXING", "CINAHL"])
+
+PROCNUM_MAP: Dict[PROC, int] = {PROC.ORDINARY_INDEXING: 30, PROC.CINAHL: 32}
+
+"""
+Vendor IDs, stored in MFS.VENDOR. Only values actually
+needed are listed. EGAI (EBSCO Generative AI) is the Proc 20
+VID designating issues whose English articles are candidates
+for automated abstracts
+"""
+VID = Enum("VID", ["EGAI"])
+
+LANG = Enum("LANG", ["EN"])
+
+PIPELINE_STATUS = Enum("PIPELINE_STATUS", ["UNENCUMBERED", "ENCUMBERED", "STUCK"])
+
+PIPELINE_STATE = Enum(
+    "PIPELINE_STATE",
+    [
+        "NORMAL",
+        "NO_RECORDS",
+        "SLOW_RUN",
+        "PARTIAL_RUN",
+        "COMPLETE_RUN",
+        "MISSING_RUN",
+        "RUNNING",
+        "SYSTEMATIC_FAILURE",
+    ],
+)
+
+PIPELINE_STATUS_MAP: Dict[PIPELINE_STATE, PIPELINE_STATUS] = {
+    PIPELINE_STATE.SLOW_RUN: PIPELINE_STATUS.ENCUMBERED
+}
+
+ISSUE_STATUS = Enum(
+    "ISSUE_STATUS",
+    [
+        "IN_PROGRESS",
+        "ETT_READY",
+        "ETT_COMPLETE",
+        "ETT_SENT",
+        "NEW",
+        "SCRIPTING_MISDIRECT",
+    ],
+)
+
+AN_STATUS = Enum(
+    "AN_STATUS",
+    [
+        "GRAIL_SUCCESS",
+        "FETCH_MFS_DATA",
+        "GRAIL_PROCESSING_DECLINED_OOS",
+        "GRAIL_SEND_FAIL",
+        "NO_TPH_LLMSA_UNPROCESSED",
+        "SENT_TO_GRAIL",
+        "GRAIL_FAIL_NO_PREDICTIONS",
+        "GRAIL_FAIL_INSUFFICIENT_CONTENT",
+        "UNRESPONSIVE_INDEXING_SERVICE",
+        "SENT_TO_OCR",
+        "CIRCULATING_ERROR",
+        "GRAIL_SKIP_PREEXISTING_PREDICTIONS",
+    ],
+)
+
+
+AN_STATUS_CATEGORY = Enum(
+    "AN_STATUS_CATEGORY",
+    ["ACCEPTABLE_ERROR", "PATHOLOGICAL_ERROR", "SUCCESS", "IN_FLIGHT", "EXPERIMENTAL"],
+)
+
+AN_CATEGORY_MAP: Dict[AN_STATUS, AN_STATUS_CATEGORY] = {
+    AN_STATUS.GRAIL_SUCCESS: AN_STATUS_CATEGORY.SUCCESS,
+    AN_STATUS.FETCH_MFS_DATA: AN_STATUS_CATEGORY.IN_FLIGHT,
+    AN_STATUS.GRAIL_PROCESSING_DECLINED_OOS: AN_STATUS_CATEGORY.EXPERIMENTAL,
+    AN_STATUS.NO_TPH_LLMSA_UNPROCESSED: AN_STATUS_CATEGORY.PATHOLOGICAL_ERROR,
+    AN_STATUS.GRAIL_SEND_FAIL: AN_STATUS_CATEGORY.PATHOLOGICAL_ERROR,
+}
+
+INAUGURATION_DATE = datetime.date(2025, 1, 1)
+
+ALARM = Enum("ALARM", ["WRINIT_MISMATCH"])
+
+EXPLANATION = Enum(
+    "EXPLANATION",
+    [
+        "LLMSA_POST_START",
+        "ISSUE_POST_START",
+        "ONGOING_FAILURE",
+        "TERMINAL_FAILURE",
+        "PROBLEM_QUEUE",
+    ],
+)
+
+ACTION = Enum("ACTION", ["WAIT", "NONE", "REMOVE_DUPLICATE"])
+
+CONN_TYPE = Enum("CONN_TYPE", ["PG", "ORACLE"])
+
+SOURCE = Enum("SOURCE", ["MFS", "GRAILDB"])
+
+OVERLAP_SCENARIO = Enum(
+    "OVERLAP_SCENARIO",
+    ["PERFECT_MATCH", "EXTRA_MFS", "EXTRA_GRAIL", "GRAIL_ABSENT", "DIVERGENT"],
+)
+
+DATASET = Enum(
+    "DATASET",
+    [
+        "ISSUE_MICRODATA",
+        "WRINIT_MICRODATA",
+        "AN_MICRODATA",
+        "AN_PROBLEMS",
+        "CREATION_REGISTRY",
+        "GRAIL_DISTRIBUTION",
+        "PARALLEL_MICRODATA",
+        "EGAI_ISSUES",
+    ],
+)
+
+SOURCE_MAP: Dict[DATASET, SOURCE] = {
+    DATASET.ISSUE_MICRODATA: SOURCE.GRAILDB,
+    DATASET.WRINIT_MICRODATA: SOURCE.MFS,
+}
+
+CONN_MAP: Dict[SOURCE, CONN_TYPE] = {
+    SOURCE.GRAILDB: CONN_TYPE.PG,
+    SOURCE.MFS: CONN_TYPE.ORACLE,
+}
+
+EXPLANATION_MAP: Dict[ALARM, List[EXPLANATION]] = {
+    ALARM.WRINIT_MISMATCH: [
+        EXPLANATION.LLMSA_POST_START,
+        EXPLANATION.TERMINAL_FAILURE,
+        EXPLANATION.PROBLEM_QUEUE,
+    ]
+}
+
+DETECTOR = Enum(
+    "DETECTOR",
+    [
+        "UNEXCUSED_ABSENCE",
+        "DELAYED_DISPATCH",
+        "CINAHL_MISDIRECT",
+        "PROCESSING_STUCK",
+        "PROCESSING_INCOMPLETE",
+        "FORBIDDEN_STATUS",
+        "PROBLEM_STATUS",
+        "SYSTEMIC_ANOMALY",
+        "EXCESSIVE_DISPATCH_DELAY",
+        "EXCESSIVE_POSTING_DELAY",
+        "ANY_POSTING_DELAY",
+        "ISSUE_RESET",
+        "FORGOTTEN_ISSUE",
+        "MISSING_ABSTRACT",
+    ],
+)
+
+SLOW_CHECKS: List[DETECTOR] = [
+    DETECTOR.CINAHL_MISDIRECT,
+    DETECTOR.EXCESSIVE_POSTING_DELAY,
+    DETECTOR.ANY_POSTING_DELAY,
+]
+
+DELAYED_POSTING_ALLOWANCE = TimeDelta(days=3)
+
+PARALLEL_LOOKBACK = TimeDelta(days=7)
+
+"""
+How far back to look for completed EGAI Proc 20 rows. Fetching all
+of them is slow. In testing, a 14-day window was noticeably slower
+and found nothing beyond a shorter window
+"""
+EGAI_LOOKBACK = TimeDelta(days=5)
+
+SQS_CYCLING_ALLOWANCE = TimeDelta(days=4)
+
+INGEST_LOADING_BUFFER = TimeDelta(minutes=60)
+
+MAX_ERROR_TOLERANCE = 0.04
+
+"""
+Exception messages logged to the AN log field can span multiple
+lines, and the lines after the first carry no timestamp. A line is
+treated as a continuation only if the text before its first colon,
+ignoring surrounding whitespace, exactly matches one of these
+keywords. Only keywords actually observed in the AN log field are
+listed; any other timestamp-less line is expected to raise
+"""
+LOG_CONTINUATION_KEYWORDS: List[str] = ["DETAIL", "Fatal"]
+
+"""
+Indicates issues that are making progress
+Anything not in this list can be regarded
+as "stuck"
+"""
+
+PROGRESSIVE_ISSUE_STATUSES: List[ISSUE_STATUS] = [
+    ISSUE_STATUS.IN_PROGRESS,
+    ISSUE_STATUS.ETT_READY,
+    ISSUE_STATUS.ETT_SENT,
+    ISSUE_STATUS.SCRIPTING_MISDIRECT,
+]
+
+PROGRESSIVE_AN_STATUSES: List[AN_STATUS] = [
+    AN_STATUS.GRAIL_SUCCESS,
+    AN_STATUS.GRAIL_PROCESSING_DECLINED_OOS,
+    AN_STATUS.SENT_TO_GRAIL,
+    AN_STATUS.GRAIL_FAIL_NO_PREDICTIONS,
+    AN_STATUS.GRAIL_FAIL_INSUFFICIENT_CONTENT,
+    AN_STATUS.UNRESPONSIVE_INDEXING_SERVICE,
+    AN_STATUS.SENT_TO_OCR,
+    AN_STATUS.CIRCULATING_ERROR,
+    AN_STATUS.GRAIL_SKIP_PREEXISTING_PREDICTIONS,
+]
+
+
+ALLOWABLE_AN_STATUSES: List[AN_STATUS] = [
+    AN_STATUS.SENT_TO_GRAIL,
+    AN_STATUS.SENT_TO_OCR,
+    AN_STATUS.CIRCULATING_ERROR,
+    AN_STATUS.GRAIL_SUCCESS,
+    AN_STATUS.GRAIL_FAIL_INSUFFICIENT_CONTENT,
+    AN_STATUS.GRAIL_FAIL_NO_PREDICTIONS,
+    AN_STATUS.UNRESPONSIVE_INDEXING_SERVICE,
+    AN_STATUS.FETCH_MFS_DATA,
+    AN_STATUS.GRAIL_SKIP_PREEXISTING_PREDICTIONS,
+]
+
+NON_PROBLEMATIC_AN_STATUSES: List[AN_STATUS] = [
+    AN_STATUS.GRAIL_SUCCESS,
+    AN_STATUS.GRAIL_PROCESSING_DECLINED_OOS,
+    AN_STATUS.NO_TPH_LLMSA_UNPROCESSED,
+    AN_STATUS.SENT_TO_GRAIL,
+    AN_STATUS.GRAIL_FAIL_NO_PREDICTIONS,
+    AN_STATUS.GRAIL_FAIL_INSUFFICIENT_CONTENT,
+    AN_STATUS.SENT_TO_OCR,
+]
+
+TERMINAL_AN_STATUSES: List[AN_STATUS] = [
+    AN_STATUS.GRAIL_SUCCESS,
+    AN_STATUS.GRAIL_FAIL_INSUFFICIENT_CONTENT,
+    AN_STATUS.GRAIL_FAIL_NO_PREDICTIONS,
+    AN_STATUS.UNRESPONSIVE_INDEXING_SERVICE,
+]
+
+"""
+Note: SENT_TO_GRAIL will become benign once we have
+CIRCULATING_ERROR in place. But it's not benign now
+insofar as this is the status an an will have
+if it's encountering retryable errors
+"""
+BENIGN_AN_STATUSES: List[AN_STATUS] = [AN_STATUS.GRAIL_SUCCESS, AN_STATUS.SENT_TO_GRAIL]

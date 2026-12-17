@@ -1,0 +1,31 @@
+BEGIN;
+
+-- 1. The mid/dtformat pairs to process (edit this list only)
+CREATE TEMP TABLE pairs (mid text, dtformat text);
+INSERT INTO pairs (mid, dtformat) VALUES
+    ('FZ2', '2025-10-01'),
+    ('FZ3', '2025-10-02'),
+    ('RST', '2025-01-01');
+
+-- 2. Capture the ANs now, before anything is deleted
+CREATE TEMP TABLE targets AS
+SELECT a.an
+FROM an a
+JOIN pairs p ON p.mid = a.mid AND p.dtformat = a.dtformat;
+
+-- 3. Delete deids (must finish for all pairs first)
+DELETE FROM deid
+WHERE an IN (SELECT an FROM targets);
+
+-- 4. Delete ANs (only after step 3 is complete)
+DELETE FROM an
+WHERE an IN (SELECT an FROM targets);
+
+-- 5. Delete issues (last, only after step 4 is complete)
+DELETE FROM issue i
+USING pairs p
+WHERE i.mid = p.mid
+  AND i.dtformat = p.dtformat;
+
+-- Review row counts, then:
+COMMIT;   -- or ROLLBACK;
