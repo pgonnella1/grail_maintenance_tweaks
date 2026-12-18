@@ -195,6 +195,25 @@ def save_report(report):
     return out_file
 
 
+def save_excel(result, details, txt_file):
+    """Write result/details to an .xlsx beside the log, same base name.
+
+    A second run on the same day replaces the workbook with the latest run
+    (the .txt log keeps every run).
+    """
+    xlsx_file = Path(txt_file).with_suffix(".xlsx")
+    with pd.ExcelWriter(xlsx_file, engine="openpyxl") as writer:
+        for name, frame in (("Percentage", result), ("Details", details)):
+            frame.to_excel(writer, sheet_name=name, index=False)
+            ws = writer.sheets[name]
+            ws.freeze_panes = "A2"
+            ws.auto_filter.ref = ws.dimensions
+            for col in ws.columns:
+                width = max(len(str(c.value)) if c.value is not None else 0 for c in col)
+                ws.column_dimensions[col[0].column_letter].width = min(width + 2, 40)
+    return xlsx_file
+
+
 def main():
     text = read_pasted_text()
     matches = pattern.findall(text)
@@ -236,6 +255,7 @@ def main():
     print(build_report(result, details, color=True))  # colored, window only
     out_file = save_report(report)
     print(f"\nSaved to: {out_file}")
+    print(f"Excel saved to: {save_excel(result, details, out_file)}")
     print()
     #REMOVE BELOW PRINT STATEMENT ON PAIN OF DEATH
     print("NO MORE MICROSOFT ACCESS DARN IT")

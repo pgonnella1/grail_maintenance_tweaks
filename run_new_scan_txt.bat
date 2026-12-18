@@ -19,8 +19,14 @@ rem Show output on screen AND write it to the file (stderr included).
 rem Tee-Object is used because cmd has no built-in "tee".
 powershell -NoProfile -Command "python -m new_scan --verbose 2>&1 | Tee-Object -FilePath '%OUTFILE%'"
 
+set "SCAN_RC=%ERRORLEVEL%"
+
+rem Build an Excel workbook (same name, same folder) with one sheet per error type.
+python "%~dp0scan_log_to_excel.py" "%OUTFILE%"
+
 echo.
-echo Finished with exit code %ERRORLEVEL%.
+echo Finished with exit code %SCAN_RC%.
 echo Output saved to %OUTFILE%
+echo Excel saved to %OUTFILE:.txt=.xlsx%
 pause
 endlocal
